@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFP Intelligence — Go/No-Go Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="vendor/html2pdf.bundle.min.js"></script>
+<style>
+  :root{
+    --ink:#13202b;
+    --paper:#f6f3ec;
+    --paper-2:#ffffff;
+    --line:#dcd5c4;
+    --brand:#1f3864;
+    --brand-2:#2e5090;
+    --accent:#c5701f;
+    --good:#1c7a4d;
+    --good-bg:#e7f5ec;
+    --bad:#a32626;
+    --bad-bg:#fbeaea;
+    --warn:#9a6b00;
+    --warn-bg:#fdf3df;
+    --muted:#6b6557;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Source Serif Pro","Iowan Old Style",Georgia,serif;
+    line-height:1.5;
+  }
+  .sans{font-family:"Inter","Helvetica Neue",Arial,sans-serif;}
+  .shell{max-width:980px;margin:0 auto;padding:48px 28px 100px;}
+
+  .masthead{
+    border-bottom:3px solid var(--ink);
+    padding-bottom:18px;
+    margin-bottom:36px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:20px;
+    flex-wrap:wrap;
+  }
+  .masthead h1{
+    font-family:"Inter",sans-serif;
+    font-weight:800;
+    letter-spacing:-0.02em;
+    font-size:30px;
+    margin:0 0 4px 0;
+    color:var(--ink);
+  }
+  .masthead .kicker{
+    font-family:"Inter",sans-serif;
+    text-transform:uppercase;
+    letter-spacing:0.14em;
+    font-size:11px;
+    color:var(--accent);
+    font-weight:700;
+  }
+  .masthead .tag{
+    font-family:"Inter",sans-serif;
+    font-size:12.5px;
+    color:var(--muted);
+    text-align:right;
+    max-width:260px;
+  }
+
+  .card{
+    background:var(--paper-2);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:28px;
+    margin-bottom:24px;
+  }
+
+  .drop{
+    border:2px dashed var(--line);
+    border-radius:2px;
+    padding:40px 24px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .drop:hover, .drop.drag{
+    border-color:var(--brand);
+    background:#fafaf6;
+  }
+  .drop input{display:none;}
+  .drop .icon{font-size:30px;margin-bottom:10px;display:block;}
+  .drop .main{font-family:"Inter",sans-serif;font-weight:600;font-size:15px;}
+  .drop .sub{font-family:"Inter",sans-serif;font-size:12.5px;color:var(--muted);margin-top:6px;}
+
+  .filelist-head{
+    font-family:"Inter",sans-serif;font-weight:700;font-size:12.5px;
+    color:var(--muted);margin-top:16px;text-transform:uppercase;letter-spacing:0.05em;
+  }
+  .filelist-head b{color:var(--brand);}
+  .filelist{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+  .filepill{
+    display:flex;align-items:center;justify-content:space-between;
+    background:#fafaf6;border:1px solid var(--line);
+    padding:12px 16px;border-radius:2px;
+    font-family:"Inter",sans-serif;font-size:13.5px;
+    gap:12px;
+  }
+  .filepill .fp-name{display:flex;align-items:center;gap:9px;min-width:0;}
+  .filepill .fp-num{
+    font-weight:800;color:var(--accent);flex:none;font-size:12.5px;
+  }
+  .filepill .fp-meta{color:var(--muted);white-space:nowrap;font-size:12px;}
+  .filepill button{
+    background:none;border:none;color:var(--bad);cursor:pointer;
+    font-family:"Inter",sans-serif;font-size:12.5px;font-weight:600;
+    flex:none;
+  }
+  .dup-warn{
+    font-family:"Inter",sans-serif;font-size:12px;color:var(--warn);
+    margin-top:8px;
+  }
+
+  label.field-label{
+    display:block;font-family:"Inter",sans-serif;font-weight:600;
+    font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;
+    color:var(--muted);margin-bottom:8px;
+  }
+  textarea, input[type=password]{
+    width:100%;border:1px solid var(--line);border-radius:2px;
+    padding:10px 12px;font-family:var(--mono);font-size:13px;
+    background:#fffdf8;color:var(--ink);
+  }
+  textarea{resize:vertical;min-height:64px;}
+
+  .checklist-note{
+    border:1px solid var(--line);border-left:4px solid var(--brand);
+    border-radius:2px;padding:16px 18px;background:#fafaf6;
+    font-family:"Inter",sans-serif;
+  }
+  .checklist-note .cn-title{
+    font-weight:800;font-size:13px;color:var(--brand);margin-bottom:8px;
+    text-transform:uppercase;letter-spacing:0.05em;
+  }
+  .checklist-note .cn-grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+  }
+  .checklist-note .cn-cell{font-size:12px;color:#3c4650;line-height:1.55;}
+  .checklist-note .cn-cell b{display:block;color:var(--ink);font-size:12.5px;margin-bottom:4px;}
+  @media (max-width:760px){
+    .checklist-note .cn-grid{grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:480px){
+    .checklist-note .cn-grid{grid-template-columns:1fr;}
+  }
+
+  .btn{
+    font-family:"Inter",sans-serif;font-weight:700;font-size:14px;
+    background:var(--brand);color:white;border:none;
+    padding:13px 26px;border-radius:2px;cursor:pointer;
+    letter-spacing:0.01em;
+    transition:background .15s ease;
+  }
+  .btn:hover{background:var(--brand-2);}
+  .btn:disabled{background:#b8b8b0;cursor:not-allowed;}
+  .btn.full{width:100%;}
+  .btn.ghost{
+    background:transparent;color:var(--brand);border:1.5px solid var(--brand);
+  }
+  .btn.ghost:hover{background:#eef2f8;}
+
+  .hint{font-family:"Inter",sans-serif;font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;}
+  .hint a{color:var(--brand);}
+
+  .status{
+    font-family:"Inter",sans-serif;font-size:13px;color:var(--muted);
+    display:flex;align-items:center;gap:10px;margin-top:16px;
+  }
+  .spin{
+    width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--brand);
+    border-radius:50%;animation:sp .7s linear infinite;flex:none;
+  }
+  @keyframes sp{to{transform:rotate(360deg);}}
+
+  .errbox{
+    font-family:"Inter",sans-serif;font-size:13px;
+    background:var(--bad-bg);color:var(--bad);border:1px solid #e3b3b3;
+    padding:12px 14px;border-radius:2px;margin-top:14px;
+  }
+
+  /* RESULTS */
+  #results{display:none;}
+
+  .source-badge-top{
+    font-family:"Inter",sans-serif;font-size:11.5px;color:var(--muted);
+    text-align:right;margin:-6px 0 18px;
+  }
+  .source-badge-top b{color:var(--ink);}
+
+  .verdict{
+    border-radius:2px;padding:30px 28px;margin-bottom:28px;
+    display:flex;align-items:center;gap:24px;flex-wrap:wrap;
+  }
+  .verdict.go{background:var(--good-bg);border:1.5px solid var(--good);}
+  .verdict.nogo{background:var(--bad-bg);border:1.5px solid var(--bad);}
+  .verdict.caution{background:var(--warn-bg);border:1.5px solid var(--warn);}
+  .verdict .score{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:46px;line-height:1;
+    min-width:110px;
+  }
+  .verdict.go .score{color:var(--good);}
+  .verdict.nogo .score{color:var(--bad);}
+  .verdict.caution .score{color:var(--warn);}
+  .verdict .vtext{flex:1;min-width:240px;}
+  .verdict .vtext .label{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.01em;
+  }
+  .verdict.go .vtext .label{color:var(--good);}
+  .verdict.nogo .vtext .label{color:var(--bad);}
+  .verdict.caution .vtext .label{color:var(--warn);}
+  .verdict .vtext p{margin:6px 0 0;font-size:14.5px;color:var(--ink);}
+
+  .section-h{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:13px;
+    text-transform:uppercase;letter-spacing:0.08em;color:var(--brand);
+    border-bottom:2px solid var(--ink);padding-bottom:8px;margin:34px 0 16px;
+  }
+  .section-h:first-child{margin-top:0;}
+
+  .deliv-row{
+    display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);
+  }
+  .deliv-row:last-child{border-bottom:none;}
+  .deliv-row .idx{
+    font-family:"Inter",sans-serif;font-weight:800;color:var(--accent);
+    font-size:13px;min-width:26px;
+  }
+  .deliv-row .body{flex:1;}
+  .deliv-row .title{font-weight:700;font-size:15.5px;}
+  .deliv-row .desc{font-size:14px;color:#3c4650;margin-top:3px;}
+  .deliv-row .meta{
+    display:flex;gap:14px;margin-top:8px;font-family:"Inter",sans-serif;font-size:11.5px;color:var(--muted);flex-wrap:wrap;
+  }
+  .deliv-row .meta b{color:var(--ink);}
+  .tag-est{
+    font-family:"Inter",sans-serif;font-weight:700;font-size:11px;
+    background:#eef2f8;color:var(--brand);padding:3px 9px;border-radius:20px;white-space:nowrap;
+  }
+  .tag-mand{background:#fdecec;color:var(--bad);}
+  .tag-opt{background:#eef6ef;color:var(--good);}
+  .tag-cond{background:#fdf3e3;color:#9a6b00;}
+  .page-badge{
+    font-family:"Inter",sans-serif;font-weight:700;font-size:10.5px;
+    background:#eef2f8;color:var(--brand);padding:3px 9px;border-radius:20px;white-space:nowrap;
+  }
+  .type-badge{
+    font-family:"Inter",sans-serif;font-weight:700;font-size:10.5px;
+    background:#f1eadd;color:#7a5600;padding:3px 9px;border-radius:20px;white-space:nowrap;
+  }
+
+  .crit-row{padding:12px 0;border-bottom:1px solid var(--line);}
+  .crit-row:last-child{border-bottom:none;}
+  .crit-row .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;}
+  .crit-row .name{font-weight:700;font-size:15px;}
+  .crit-row .weight{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:13px;color:var(--brand);white-space:nowrap;
+  }
+  .crit-row .desc{font-size:13.5px;color:#3c4650;margin-top:3px;}
+  .barwrap{height:6px;background:#eee;border-radius:4px;margin-top:8px;overflow:hidden;}
+  .barfill{height:100%;background:var(--brand);}
+
+  .dept-block{margin-bottom:26px;border:1px solid var(--line);border-radius:3px;overflow:hidden;}
+  .dept-head{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:13.5px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 16px;background:#fafaf6;border-bottom:1px solid var(--line);
+    cursor:pointer;user-select:none;
+  }
+  .dept-head .left{display:flex;align-items:center;gap:10px;}
+  .dept-head .counts{font-size:11px;font-weight:600;color:var(--muted);}
+  .dept-head .chev{font-size:11px;color:var(--muted);transition:transform .15s ease;}
+  .dept-block.collapsed .chev{transform:rotate(-90deg);}
+  .dept-block.collapsed .dept-items{display:none;}
+  .dept-badge{
+    font-family:"Inter",sans-serif;font-size:11px;font-weight:700;
+    padding:3px 10px;border-radius:20px;
+  }
+  .dept-items{padding:4px 16px 10px;}
+
+  /* Requirements tabs: Checklist vs Deliverables */
+  .reqtabs{
+    display:flex;gap:8px;margin-bottom:18px;font-family:"Inter",sans-serif;
+  }
+  .reqtab-btn{
+    font-size:13px;font-weight:800;padding:9px 18px;border-radius:20px;
+    border:1.5px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;
+    transition:all .12s ease;
+  }
+  .reqtab-btn.active{border-color:var(--brand);background:var(--brand);color:#fff;}
+
+  /* Filter tabs for compliance checklist */
+  .filter-tabs{
+    display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;
+    font-family:"Inter",sans-serif;
+  }
+  .filter-tab{
+    font-size:12px;font-weight:700;padding:7px 14px;border-radius:20px;
+    border:1.5px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;
+    transition:all .12s ease;
+  }
+  .filter-tab .cnt{opacity:.7;font-weight:600;margin-left:3px;}
+  .filter-tab.active{border-color:var(--brand);background:var(--brand);color:#fff;}
+  .filter-tab.active.f-gap{border-color:var(--bad);background:var(--bad);}
+  .filter-tab.active.f-review{border-color:var(--warn);background:var(--warn);}
+  .filter-tab.active.f-met{border-color:var(--good);background:var(--good);}
+
+  /* Side-by-side compliance comparison item */
+  .compare-item{
+    border:1px solid var(--line);border-left-width:4px;border-radius:3px;
+    margin:10px 0;background:#fff;overflow:hidden;
+  }
+  .compare-item.st-gap{border-left-color:var(--bad);}
+  .compare-item.st-met{border-left-color:var(--good);}
+  .compare-item.st-review{border-left-color:var(--warn);}
+
+  .compare-top{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:11px 14px;background:#fdfcf9;border-bottom:1px solid var(--line);
+    font-family:"Inter",sans-serif;
+  }
+  .compare-top .req{font-size:13.5px;font-weight:700;color:var(--ink);}
+  .compare-top .badges{display:flex;gap:6px;align-items:center;flex:none;}
+
+  .compare-grid{
+    display:grid;grid-template-columns:1fr 1fr;
+    font-family:"Inter",sans-serif;
+  }
+  .compare-col{padding:12px 14px;font-size:13px;}
+  .compare-col.rfp{border-right:1px solid var(--line);background:#fbfaf6;}
+  .compare-col .colhead{
+    font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;
+    color:var(--muted);margin-bottom:5px;display:flex;align-items:center;gap:5px;
+  }
+  .compare-col .txt{color:#3c4650;line-height:1.5;font-size:12.8px;}
+
+  .compare-reason{
+    padding:10px 14px;font-size:12.8px;line-height:1.5;
+    font-family:"Inter",sans-serif;border-top:1px dashed var(--line);
+    display:flex;gap:8px;align-items:flex-start;
+  }
+  .compare-item.st-gap .compare-reason{background:var(--bad-bg);color:#7a1c1c;}
+  .compare-item.st-met .compare-reason{background:var(--good-bg);color:#155c39;}
+  .compare-item.st-review .compare-reason{background:var(--warn-bg);color:#7a5600;}
+  .compare-reason .ricon{flex:none;font-weight:800;}
+  .compare-reason b{font-weight:800;}
+
+  .status-pill{
+    font-family:"Inter",sans-serif;font-size:10.5px;font-weight:800;
+    text-transform:uppercase;letter-spacing:0.04em;
+    padding:3px 9px;border-radius:20px;white-space:nowrap;flex:none;
+  }
+  .pill-met{background:var(--good-bg);color:var(--good);}
+  .pill-gap{background:var(--bad-bg);color:var(--bad);}
+  .pill-review{background:var(--warn-bg);color:var(--warn);}
+
+  /* Deliverables (submission requirements) — parent/child list */
+  .deliv-toolbar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin-bottom:16px;flex-wrap:wrap;
+  }
+  .source-line{
+    font-family:"Inter",sans-serif;font-size:12px;color:var(--muted);
+  }
+  .source-line b{color:var(--ink);}
+  .sub-parent{
+    border:1px solid var(--line);border-radius:3px;margin-bottom:16px;overflow:hidden;
+  }
+  .sub-parent-head{
+    font-family:"Inter",sans-serif;font-weight:800;font-size:14px;
+    background:#fafaf6;padding:12px 16px;border-bottom:1px solid var(--line);
+    color:var(--brand);
+    display:flex;align-items:baseline;gap:8px;
+  }
+  .sub-parent-head .num{
+    color:var(--accent);
+    font-weight:800;
+    flex:none;
+  }
+  .sub-children{padding:4px 16px 8px 34px;}
+  .sub-child{padding:12px 0;border-bottom:1px solid var(--line);}
+  .sub-child:last-child{border-bottom:none;}
+  .sc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .sc-name{font-weight:700;font-size:14.5px;display:flex;align-items:baseline;gap:6px;}
+  .sc-name .num{
+    font-family:"Inter",sans-serif;
+    color:var(--accent);
+    font-weight:800;
+    font-size:13px;
+    flex:none;
+  }
+  .sc-badges{display:flex;gap:6px;align-items:center;flex:none;flex-wrap:wrap;}
+  .sc-desc{font-size:13.5px;color:#3c4650;margin-top:4px;margin-left:26px;}
+  .sc-condition{font-size:12.5px;color:#9a6b00;background:#fdf3e3;border-radius:6px;padding:4px 8px;margin-top:6px;margin-left:26px;display:inline-block;}
+  .sc-source{font-family:"Inter",sans-serif;font-size:11px;color:var(--muted);margin-top:5px;margin-left:26px;}
+
+  @media (max-width:640px){
+    .compare-grid{grid-template-columns:1fr;}
+    .compare-col.rfp{border-right:none;border-bottom:1px solid var(--line);}
+  }
+
+  /* Sticky section nav for results */
+  .results-nav{
+    position:sticky;top:0;z-index:10;background:var(--paper);
+    display:flex;gap:4px;overflow-x:auto;padding:10px 0 12px;
+    margin-bottom:8px;border-bottom:1px solid var(--line);
+    font-family:"Inter",sans-serif;
+  }
+  .results-nav a{
+    flex:none;font-size:12px;font-weight:700;color:var(--muted);
+    padding:7px 13px;border-radius:20px;text-decoration:none;white-space:nowrap;
+    border:1px solid transparent;
+  }
+  .results-nav a:hover{background:#eee7d8;}
+  .results-nav a.active{background:var(--brand);color:#fff;}
+  .nav-pdf-btn{
+    margin-left:auto;flex:none;font-family:"Inter",sans-serif;font-size:12px;font-weight:700;
+    background:var(--accent);color:#fff;border:none;padding:8px 14px;border-radius:20px;
+    cursor:pointer;white-space:nowrap;transition:background .15s ease;
+  }
+  .nav-pdf-btn:hover{background:#a85c17;}
+  .nav-pdf-btn:disabled{background:#c7bda9;cursor:wait;}
+
+  /* Keep cards from splitting awkwardly across PDF pages */
+  .compare-item, .deliv-row, .crit-row, .dept-block, .verdict, .sumcell, .sub-parent, .sub-child{
+    page-break-inside:avoid; break-inside:avoid;
+  }
+  .pdf-title{display:none;}
+
+  /* Full-report PDF export mode: hide interactive-only chrome, show both requirement panels */
+  body.pdf-export-mode .results-nav,
+  body.pdf-export-mode #deptFilterWrap,
+  body.pdf-export-mode .reset-row,
+  body.pdf-export-mode .reqtabs,
+  body.pdf-export-mode .deliv-toolbar{
+    display:none !important;
+  }
+  body.pdf-export-mode .pdf-title{
+    display:block !important;
+  }
+  body.pdf-export-mode #pdfTitleDeliv{
+    display:none !important;
+  }
+  body.pdf-export-mode #reqpanel-checklist,
+  body.pdf-export-mode #reqpanel-deliverables{
+    display:block !important;
+  }
+  body.pdf-export-mode .dept-items{
+    display:block !important;
+  }
+
+  /* Scoped Deliverables-only PDF export mode */
+  body.pdf-export-deliv-mode .deliv-toolbar{
+    display:none !important;
+  }
+  body.pdf-export-deliv-mode #pdfTitleDeliv{
+    display:block !important;
+  }
+
+  .rationale-box{
+    background:#fafaf6;border-left:3px solid var(--brand);
+    padding:16px 18px;font-size:14.5px;margin-top:6px;
+  }
+  .rationale-box ul{margin:8px 0 0;padding-left:20px;}
+  .rationale-box li{margin-bottom:5px;}
+
+  .summary-grid{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:8px;
+  }
+  .sumcell{
+    background:#fafaf6;border:1px solid var(--line);padding:14px;text-align:center;
+  }
+  .sumcell .n{font-family:"Inter",sans-serif;font-weight:800;font-size:24px;}
+  .sumcell .l{font-family:"Inter",sans-serif;font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);margin-top:4px;}
+
+  .reset-row{text-align:center;margin-top:36px;}
+
+  @media (max-width:640px){
+    .summary-grid{grid-template-columns:repeat(2,1fr);}
+    .masthead{flex-direction:column;align-items:flex-start;}
+    .masthead .tag{text-align:left;}
+    .sub-children{padding-left:18px;}
+    .sc-desc, .sc-source{margin-left:0;}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="masthead">
+    <div>
+      <div class="kicker">Pre-Bid Decision Support</div>
+      <h1>RFP Intelligence</h1>
+    </div>
+    <div class="tag">Upload an RFP. Get deliverables, evaluation weighting, a department compliance checklist, and a Go / No-Go call — in minutes, not days.</div>
+  </div>
+
+  <div id="setup-card" class="card">
+    <label class="field-label">1 — Upload the RFP document(s)</label>
+    <div class="drop" id="dropzone">
+      <input type="file" id="fileInput" accept=".pdf,.docx,.txt" multiple>
+      <span class="icon">&#128196;</span>
+      <div class="main" id="dropMain">Drop one or more PDF, DOCX, or TXT files here, or click to browse</div>
+      <div class="sub" id="dropSub">Text is extracted entirely in your browser before anything is sent for analysis. Select multiple files at once (Ctrl/Cmd-click or Shift-click in the file picker), or drop several files together. You can also add more afterward.</div>
+    </div>
+    <div id="fileListWrap" style="display:none">
+      <div class="filelist-head" id="fileListHead"></div>
+      <div id="fileList" class="filelist"></div>
+      <button type="button" class="btn ghost" id="addMoreBtn" style="margin-top:12px;">+ Add more files</button>
+    </div>
+
+    <div style="height:26px"></div>
+
+    <label class="field-label">2 — Evaluation basis</label>
+    <div class="checklist-note">
+      <div class="cn-title">Every RFP is scored against our fixed internal checklist</div>
+      <div class="cn-grid">
+        <div class="cn-cell"><b>Financial / Accounting</b>Payment terms (NET30 rule), financial stability (unaudited statements only), insurance ($5M threshold), profitability, bid bond.</div>
+        <div class="cn-cell"><b>Legal</b>Eligibility, capability, compliance with law &amp; data protection, state registration, E-Verify, contractual terms.</div>
+        <div class="cn-cell"><b>Operations</b>Required forms (Tax ID, Small Business (MD), MBE, Workers Comp, Business-with-Iran), deadlines, document &amp; signatory compliance, vendor registration.</div>
+        <div class="cn-cell"><b>Technical</b>Scope alignment to IAM &amp; cybersecurity offerings, technical fit, industry standards, security, integration needs.</div>
+      </div>
+      <div class="hint" style="margin-top:12px;margin-bottom:0;">This checklist is fixed for all analyses — there's nothing to fill in here. Just upload the RFP and analyze.</div>
+    </div>
+
+    <div style="height:26px"></div>
+    <button class="btn full" id="analyzeBtn">Analyze RFP</button>
+
+    <div id="statusRow" class="status" style="display:none">
+      <div class="spin"></div>
+      <span id="statusText">Working...</span>
+    </div>
+    <div id="errBox" class="errbox" style="display:none"></div>
+  </div>
+
+  <div id="results">
+    <nav class="results-nav" id="resultsNav">
+      <a href="#sec-overview">Overview</a>
+      <a href="#sec-deliv">Project Deliverables</a>
+      <a href="#sec-crit">Evaluation Criteria</a>
+      <a href="#sec-comp">Requirements</a>
+      <a href="#sec-assess">Assessment</a>
+      <button type="button" id="downloadPdfBtn" class="nav-pdf-btn">&#11015; Download Full Report</button>
+    </nav>
+
+    <div class="pdf-title" id="pdfTitle">
+      <div style="font-family:'Inter',sans-serif;font-weight:800;font-size:20px;color:var(--ink);">RFP Intelligence — Go/No-Go Analysis</div>
+      <div style="font-family:'Inter',sans-serif;font-size:11.5px;color:var(--muted);margin:4px 0 18px;" id="pdfMeta"></div>
+    </div>
+
+    <div id="sec-overview">
+      <div class="source-badge-top" id="sourceBadgeTop"></div>
+
+      <div id="verdictBox" class="verdict">
+        <div class="score" id="scoreNum">--</div>
+        <div class="vtext">
+          <div class="label" id="verdictLabel">—</div>
+          <p id="verdictText">—</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="summary-grid">
+          <div class="sumcell"><div class="n" id="sumDeliv">0</div><div class="l">Project Deliverables</div></div>
+          <div class="sumcell"><div class="n" id="sumWeeks">0</div><div class="l">Est. Weeks Total</div></div>
+          <div class="sumcell"><div class="n" id="sumMet">0</div><div class="l">Requirements Met</div></div>
+          <div class="sumcell"><div class="n" id="sumGap">0</div><div class="l">Compliance Gaps</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sec-deliv">
+      <div class="section-h">Project Deliverables &amp; Time Estimate</div>
+      <p class="hint" style="margin:-8px 0 16px;">The scope of work — what your company would build/deliver after winning. For what you must submit with the proposal itself, see the Deliverables tab under Requirements below.</p>
+      <div class="card" id="delivCard"></div>
+    </div>
+
+    <div id="sec-crit">
+      <div class="section-h">Evaluation Criteria (How The Client Will Score Us)</div>
+      <div class="card" id="critCard"></div>
+    </div>
+
+    <div id="sec-comp">
+      <div class="section-h">Requirements</div>
+      <p class="hint" style="margin:-8px 0 16px;">Checklist = every RFP requirement checked against our fixed company evaluation checklist. Deliverables = every step, agreement, and document the company must complete for the proposal to be accepted — pre-bid conferences, forms to sign, portal registrations, deadlines, bonds, and more.</p>
+
+      <div class="reqtabs">
+        <button type="button" class="reqtab-btn active" data-reqtab="checklist">Checklist</button>
+        <button type="button" class="reqtab-btn" data-reqtab="deliverables">Deliverables</button>
+      </div>
+
+      <div id="reqpanel-checklist">
+        <div id="deptSourceFilterWrap" class="filter-tabs"></div>
+        <div id="deptFilterWrap" class="filter-tabs"></div>
+        <div id="deptCard"></div>
+      </div>
+
+      <div id="reqpanel-deliverables" style="display:none">
+        <div class="pdf-title" id="pdfTitleDeliv">
+          <div style="font-family:'Inter',sans-serif;font-weight:800;font-size:20px;color:var(--ink);">Submission Deliverables Checklist</div>
+          <div style="font-family:'Inter',sans-serif;font-size:11.5px;color:var(--muted);margin:4px 0 18px;" id="pdfMetaDeliv"></div>
+        </div>
+        <div class="deliv-toolbar">
+          <div class="source-line" id="subReqSourceLine"></div>
+          <button type="button" class="nav-pdf-btn" id="downloadDelivPdfBtn">&#11015; Download PDF</button>
+        </div>
+        <div id="subReqSourceFilterWrap" class="filter-tabs"></div>
+        <div id="subReqCard"></div>
+      </div>
+    </div>
+
+    <div id="sec-assess">
+      <div class="section-h">Opportunity Assessment</div>
+      <div class="card">
+        <div class="rationale-box" id="rationaleBox"></div>
+      </div>
+    </div>
+
+    <div class="reset-row">
+      <button class="btn ghost" id="resetBtn">Analyze a different RFP</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+// Point this at your backend. Local dev default shown below;
+// change to your deployed backend URL (e.g. https://your-api.onrender.com) once hosted.
+const BACKEND_URL = "http://localhost:3001";
+
+// currentFiles: [{ name, size, text }] — supports multiple uploaded RFP documents/addenda
+let currentFiles = [];
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileListEl = document.getElementById('fileList');
+const fileListWrap = document.getElementById('fileListWrap');
+const fileListHead = document.getElementById('fileListHead');
+const dropMain = document.getElementById('dropMain');
+const dropSub = document.getElementById('dropSub');
+const addMoreBtn = document.getElementById('addMoreBtn');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files.length) handleFiles(e.target.files);
+  fileInput.value = '';
+});
+addMoreBtn.addEventListener('click', () => fileInput.click());
+
+async function handleFiles(fileListRaw) {
+  const incoming = Array.from(fileListRaw);
+  showError(null);
+
+  const isDup = f => currentFiles.some(cf => cf.name === f.name && cf.size === f.size);
+  const dupes = incoming.filter(isDup);
+  const files = incoming.filter(f => !isDup(f));
+
+  if (files.length) {
+    setStatus(true, files.length > 1 ? `Extracting text from ${files.length} files...` : "Extracting text from document...");
+    for (const file of files) {
+      try {
+        let text;
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          text = await extractPdfText(file);
+        } else if (file.name.toLowerCase().endsWith('.docx')) {
+          text = await extractDocxText(file);
+        } else {
+          text = await file.text();
+        }
+        currentFiles.push({ name: file.name, size: file.size, text });
+      } catch (err) {
+        showError(`Couldn't read "${file.name}": ` + err.message);
+      }
+    }
+    setStatus(false);
+  }
+
+  renderFileList(dupes);
+}
+
+function renderFileList(skippedDupes) {
+  const n = currentFiles.length;
+  fileListWrap.style.display = n ? 'block' : 'none';
+
+  if (n) {
+    fileListHead.innerHTML = `<b>${n}</b> document${n === 1 ? '' : 's'} ready for analysis`;
+    dropMain.textContent = 'Drop more files here, or click to browse';
+    dropSub.textContent = 'Each new file is appended to the set above — nothing already added gets replaced.';
+  } else {
+    dropMain.textContent = 'Drop one or more PDF, DOCX, or TXT files here, or click to browse';
+    dropSub.textContent = 'Text is extracted entirely in your browser before anything is sent for analysis. Select multiple files at once (Ctrl/Cmd-click or Shift-click in the file picker), or drop several files together. You can also add more afterward.';
+  }
+
+  fileListEl.innerHTML = currentFiles.map((f, i) => `
+    <div class="filepill">
+      <span class="fp-name">
+        <span class="fp-num">${i + 1}.</span>
+        <span>${escapeHtml(f.name)}</span>
+        <span class="fp-meta">(${(f.size/1024).toFixed(0)} KB)</span>
+      </span>
+      <button type="button" data-idx="${i}" class="removeFileBtn">Remove</button>
+    </div>
+  `).join('');
+
+  const dupWarnEl = document.getElementById('dupWarn');
+  if (dupWarnEl) dupWarnEl.remove();
+  if (skippedDupes && skippedDupes.length) {
+    const w = document.createElement('div');
+    w.id = 'dupWarn';
+    w.className = 'dup-warn';
+    w.textContent = `Skipped ${skippedDupes.length} file${skippedDupes.length === 1 ? '' : 's'} already in the list: ${skippedDupes.map(f => f.name).join(', ')}`;
+    fileListWrap.appendChild(w);
+  }
+
+  fileListEl.querySelectorAll('.removeFileBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentFiles.splice(Number(btn.getAttribute('data-idx')), 1);
+      renderFileList();
+    });
+  });
+}
+
+async function extractPdfText(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += `\n\n[PAGE ${i}]\n` + content.items.map(it => it.str).join(' ') + "\n";
+  }
+  return text;
+}
+
+async function extractDocxText(file) {
+  const buf = await file.arrayBuffer();
+  const result = await mammoth.extractRawText({ arrayBuffer: buf });
+  return result.value;
+}
+
+function buildCombinedText() {
+  return currentFiles
+    .map(f => `\n\n===== SOURCE DOCUMENT: ${f.name} =====\n${f.text}`)
+    .join('\n');
+}
+
+function setStatus(loading, text) {
+  const row = document.getElementById('statusRow');
+  row.style.display = loading ? 'flex' : 'none';
+  if (text) document.getElementById('statusText').textContent = text;
+}
+
+function showError(msg) {
+  const box = document.getElementById('errBox');
+  if (!msg) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.textContent = msg;
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', runAnalysis);
+document.getElementById('resetBtn').addEventListener('click', () => {
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('setup-card').style.display = 'block';
+  currentFiles = [];
+  renderFileList();
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+document.getElementById('downloadPdfBtn').addEventListener('click', downloadPdf);
+document.getElementById('downloadDelivPdfBtn').addEventListener('click', downloadDelivPdf);
+
+document.querySelectorAll('.reqtab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.reqtab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.getAttribute('data-reqtab');
+    document.getElementById('reqpanel-checklist').style.display = tab === 'checklist' ? 'block' : 'none';
+    document.getElementById('reqpanel-deliverables').style.display = tab === 'deliverables' ? 'block' : 'none';
+  });
+});
+
+async function runAnalysis() {
+  showError(null);
+  activeFilter = 'all';
+  activeDeptSourceFilter = 'all';
+  activeSubReqSourceFilter = 'all';
+
+  if (!currentFiles.length) { showError("Please upload at least one RFP document."); return; }
+  const combinedText = buildCombinedText();
+  if (combinedText.trim().length < 200) { showError("Couldn't extract enough text from the uploaded file(s). Try different files or formats."); return; }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  setStatus(true, "Sending to backend for analysis...");
+
+  try {
+    const data = await callBackend(combinedText);
+    setStatus(false);
+    document.getElementById('analyzeBtn').disabled = false;
+    renderResults(data);
+    document.getElementById('setup-card').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    window.scrollTo({top:0, behavior:'smooth'});
+  } catch (err) {
+    setStatus(false);
+    document.getElementById('analyzeBtn').disabled = false;
+    const isOverload = /overload|high demand|503|429|rate limit/i.test(err.message || '');
+    if (isOverload) {
+      showError("Google's Gemini servers are temporarily overloaded (this happens on the free tier and isn't caused by your documents). The backend already retries automatically — please just click Analyze again in a moment.");
+    } else {
+      showError("Analysis failed: " + err.message);
+    }
+  }
+}
+
+async function callBackend(rfpText) {
+  const resp = await fetch(`${BACKEND_URL}/api/analyze`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rfpText })
+  });
+
+  const json = await resp.json().catch(() => null);
+
+  if (!resp.ok) {
+    const msg = json?.error || `Backend error (HTTP ${resp.status})`;
+    throw new Error(msg);
+  }
+  if (!json) throw new Error("Backend returned an unreadable response.");
+  return json;
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function renderResults(data) {
+  const sourceNames = currentFiles.map(f => f.name);
+  const fnamesJoined = sourceNames.join(', ') || 'uploaded RFP';
+  const generatedOn = new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
+
+  document.getElementById('pdfMeta').textContent = `Source document(s): ${fnamesJoined}  ·  Generated ${generatedOn}`;
+
+  document.getElementById('sourceBadgeTop').innerHTML =
+    `<b>Source${sourceNames.length > 1 ? 's' : ''}:</b> ${escapeHtml(fnamesJoined)}`;
+
+  const rec = (data.recommendation || 'CAUTION').toUpperCase();
+  const score = Math.max(0, Math.min(100, Math.round(data.fit_score ?? 50)));
+  const verdictBox = document.getElementById('verdictBox');
+  verdictBox.className = 'verdict ' + (rec === 'GO' ? 'go' : rec === 'NO-GO' ? 'nogo' : 'caution');
+  document.getElementById('scoreNum').textContent = score;
+  document.getElementById('verdictLabel').textContent = rec === 'GO' ? 'PURSUE — Recommended GO' : rec === 'NO-GO' ? 'DO NOT PURSUE — NO-GO' : 'PROCEED WITH CAUTION';
+  document.getElementById('verdictText').textContent = data.recommendation_summary || '';
+
+  const deliv = data.deliverables || [];
+  let totalWeeks = 0;
+  const delivCard = document.getElementById('delivCard');
+  delivCard.innerHTML = deliv.map((d, i) => {
+    const wk = Number(d.estimate_weeks) || 0;
+    totalWeeks += wk;
+    return `<div class="deliv-row">
+      <div class="idx">${String(i+1).padStart(2,'0')}</div>
+      <div class="body">
+        <div class="title">${escapeHtml(d.title)}</div>
+        <div class="desc">${escapeHtml(d.description)}</div>
+        <div class="meta">
+          <span class="tag-est ${d.mandatory ? 'tag-mand' : 'tag-opt'}">${d.mandatory ? 'MANDATORY' : 'OPTIONAL'}</span>
+          <span><b>${wk}</b> wk estimate</span>
+          ${d.line_ref ? `<span class="page-badge">${escapeHtml(d.line_ref)}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') || '<p class="hint">No deliverables identified.</p>';
+
+  document.getElementById('sumDeliv').textContent = deliv.length;
+  document.getElementById('sumWeeks').textContent = totalWeeks;
+
+  const crit = data.evaluation_criteria || [];
+  const critCard = document.getElementById('critCard');
+  critCard.innerHTML = crit.map(c => {
+    const w = Number(c.weight_percent) || 0;
+    return `<div class="crit-row">
+      <div class="top"><span class="name">${escapeHtml(c.name)}</span><span class="weight">${w}%</span></div>
+      <div class="desc">${escapeHtml(c.description)}</div>
+      <div class="barwrap"><div class="barfill" style="width:${Math.min(100,w*2)}%"></div></div>
+    </div>`;
+  }).join('') || '<p class="hint">No evaluation criteria identified.</p>';
+
+  renderCompliance(data.compliance_departments || []);
+
+  renderSubmissionRequirements(data.submission_requirements || [], sourceNames, generatedOn);
+
+  const reasons = (data.key_reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('');
+  const disq = (data.disqualifiers || []);
+  const disqHtml = disq.length ? `<p style="margin-top:14px;color:var(--bad);font-weight:600;">Potential disqualifiers:</p><ul>${disq.map(d=>`<li>${escapeHtml(d)}</li>`).join('')}</ul>` : '';
+  document.getElementById('rationaleBox').innerHTML = `
+    <p style="margin:0 0 6px;font-weight:700;">Key reasons behind the ${rec} call:</p>
+    <ul>${reasons}</ul>
+    ${disqHtml}
+  `;
+
+  setupScrollspy();
+}
+
+let complianceData = [];
+let activeFilter = 'all';
+let activeDeptSourceFilter = 'all';
+let activeSubReqSourceFilter = 'all';
+
+// Renders a row of filter buttons for "which source document" on top of the
+// existing status/category filters, so results from a multi-document upload
+// read as clearly separated by document instead of all blended together.
+function renderSourceFilterTabs(wrapId, allItems, activeValue, onPick) {
+  const wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  const names = [];
+  allItems.forEach(it => {
+    const n = it.source_document;
+    if (n && !names.includes(n)) names.push(n);
+  });
+  if (names.length < 2) { wrap.innerHTML = ''; wrap.style.display = 'none'; return; }
+  wrap.style.display = 'flex';
+
+  const counts = { all: allItems.length };
+  names.forEach(n => counts[n] = allItems.filter(it => it.source_document === n).length);
+
+  const tabs = [{ key: 'all', label: 'All documents', n: counts.all }]
+    .concat(names.map(n => ({ key: n, label: n, n: counts[n] })));
+
+  wrap.innerHTML = tabs.map(t =>
+    `<button type="button" class="filter-tab ${activeValue === t.key ? 'active' : ''}" data-srcfilter="${escapeHtml(t.key)}">${escapeHtml(t.label)}<span class="cnt">${t.n}</span></button>`
+  ).join('');
+
+  wrap.querySelectorAll('.filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => onPick(btn.getAttribute('data-srcfilter')));
+  });
+}
+
+function renderCompliance(depts) {
+  complianceData = depts;
+  const allItemsFlat = depts.flatMap(d => d.items || []);
+  renderSourceFilterTabs('deptSourceFilterWrap', allItemsFlat, activeDeptSourceFilter, (val) => {
+    activeDeptSourceFilter = val;
+    renderCompliance(complianceData);
+  });
+
+  let metCount = 0, gapCount = 0, reviewCount = 0;
+  depts.forEach(d => (d.items || []).forEach(it => {
+    if (activeDeptSourceFilter !== 'all' && it.source_document !== activeDeptSourceFilter) return;
+    if (it.status === 'met') metCount++;
+    else if (it.status === 'gap') gapCount++;
+    else reviewCount++;
+  }));
+  const total = metCount + gapCount + reviewCount;
+
+  document.getElementById('sumMet').textContent = metCount;
+  document.getElementById('sumGap').textContent = gapCount;
+
+  const filterWrap = document.getElementById('deptFilterWrap');
+  const filters = [
+    { key: 'all', label: 'All items', cls: '', n: total },
+    { key: 'gap', label: 'Gaps', cls: 'f-gap', n: gapCount },
+    { key: 'needs_review', label: 'Needs Review', cls: 'f-review', n: reviewCount },
+    { key: 'met', label: 'Met', cls: 'f-met', n: metCount },
+  ];
+  filterWrap.innerHTML = filters.map(f =>
+    `<button type="button" class="filter-tab ${f.cls} ${activeFilter===f.key?'active':''}" data-filter="${f.key}">${f.label}<span class="cnt">${f.n}</span></button>`
+  ).join('');
+  filterWrap.querySelectorAll('.filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeFilter = btn.getAttribute('data-filter');
+      renderCompliance(complianceData);
+    });
+  });
+
+  const deptCard = document.getElementById('deptCard');
+  const deptColorMap = { Legal: '#7a2e8a', Accounting: '#1c7a4d', Technical: '#1f3864', Operations: '#9a6b00', Other: '#5a5248' };
+  const statusMeta = {
+    met:          { cls: 'st-met',    pill: 'pill-met',    label: 'MET',           icon: '&#10003;' },
+    gap:          { cls: 'st-gap',    pill: 'pill-gap',    label: 'GAP — REJECTED',icon: '&#10007;' },
+    needs_review: { cls: 'st-review', pill: 'pill-review', label: 'NEEDS REVIEW',  icon: '?' },
+  };
+
+  const blocks = depts.map((dept, di) => {
+    const items = (dept.items || []).filter(it =>
+      (activeFilter === 'all' || it.status === activeFilter) &&
+      (activeDeptSourceFilter === 'all' || it.source_document === activeDeptSourceFilter)
+    );
+    if (!items.length) return '';
+    const deptColor = deptColorMap[dept.department] || deptColorMap.Other;
+    const rows = items.map(it => {
+      const sm = statusMeta[it.status] || statusMeta.needs_review;
+      const rfpText = it.rfp_excerpt || it.rfp_reference || '(No specific RFP clause identified for this item.)';
+      const companyText = it.company_position || it.note || '(Not addressed in company checklist.)';
+      const reason = it.reason || it.note || '';
+      const locRef = it.location_reference || it.page_reference || 'Not specified in source';
+      return `<div class="compare-item ${sm.cls}">
+        <div class="compare-top">
+          <span class="req">${escapeHtml(it.requirement)}</span>
+          <span class="badges">
+            <span class="page-badge">${escapeHtml(locRef)}</span>
+            <span class="status-pill ${sm.pill}">${sm.label}</span>
+          </span>
+        </div>
+        <div class="compare-grid">
+          <div class="compare-col rfp">
+            <div class="colhead">RFP requires</div>
+            <div class="txt">${escapeHtml(rfpText)}</div>
+          </div>
+          <div class="compare-col company">
+            <div class="colhead">Company position</div>
+            <div class="txt">${escapeHtml(companyText)}</div>
+          </div>
+        </div>
+        ${reason ? `<div class="compare-reason"><span class="ricon">${sm.icon}</span><span><b>Why:</b> ${escapeHtml(reason)}</span></div>` : ''}
+      </div>`;
+    }).join('');
+
+    return `<div class="dept-block" id="dept-${di}">
+      <div class="dept-head" data-toggle="dept-${di}">
+        <div class="left">
+          <span class="dept-badge" style="background:${deptColor}1a;color:${deptColor}">${escapeHtml(dept.department)}</span>
+          <span class="counts">${items.length} item${items.length===1?'':'s'} shown</span>
+        </div>
+        <span class="chev">&#9660;</span>
+      </div>
+      <div class="dept-items">${rows}</div>
+    </div>`;
+  }).join('');
+
+  deptCard.innerHTML = blocks || '<p class="hint" style="padding:4px 0;">No items match this filter.</p>';
+
+  deptCard.querySelectorAll('.dept-head').forEach(head => {
+    head.addEventListener('click', () => {
+      head.closest('.dept-block').classList.toggle('collapsed');
+    });
+  });
+}
+
+function renderSubmissionRequirements(categories, sourceNames, generatedOn) {
+  const allItemsFlat = categories.flatMap(c => c.items || []);
+  renderSourceFilterTabs('subReqSourceFilterWrap', allItemsFlat, activeSubReqSourceFilter, (val) => {
+    activeSubReqSourceFilter = val;
+    renderSubmissionRequirements(categories, sourceNames, generatedOn);
+  });
+
+  const visibleCount = allItemsFlat.filter(it => activeSubReqSourceFilter === 'all' || it.source_document === activeSubReqSourceFilter).length;
+  const totalItems = categories.reduce((n, c) => n + (c.items || []).length, 0);
+
+  document.getElementById('subReqSourceLine').innerHTML =
+    activeSubReqSourceFilter === 'all'
+      ? `<b>${totalItems}</b> submission item${totalItems === 1 ? '' : 's'} found across <b>${sourceNames.length}</b> source document${sourceNames.length === 1 ? '' : 's'}: ${escapeHtml(sourceNames.join(', '))}`
+      : `Showing <b>${visibleCount}</b> item${visibleCount === 1 ? '' : 's'} from <b>${escapeHtml(activeSubReqSourceFilter)}</b>`;
+
+  document.getElementById('pdfMetaDeliv').textContent =
+    `Source document(s): ${sourceNames.join(', ') || 'uploaded RFP'}  ·  Generated ${generatedOn}`;
+
+  const card = document.getElementById('subReqCard');
+  if (!categories.length) {
+    card.innerHTML = '<p class="hint">No submission requirements identified.</p>';
+    return;
+  }
+
+  const rendered = categories.map((cat, ci) => {
+    const catNum = ci + 1;
+    const items = (cat.items || []).filter(it => activeSubReqSourceFilter === 'all' || it.source_document === activeSubReqSourceFilter);
+    if (!items.length) return '';
+    return `<div class="sub-parent">
+      <div class="sub-parent-head"><span class="num">${catNum}.</span><span>${escapeHtml(cat.category)}</span></div>
+      <div class="sub-children">
+        ${items.map((it, ii) => {
+          const itemNum = `${catNum}.${ii + 1}`;
+          const locRef = it.location_reference || it.page_reference || 'Not specified in source';
+          const reqType = it.requirement_type || '';
+          // requirement_level is the new tri-state field (mandatory/conditional/optional).
+          // Fall back to the old boolean "mandatory" field for any previously-cached
+          // results that predate this change, so nothing breaks on old data.
+          const level = it.requirement_level || (it.mandatory ? 'mandatory' : 'optional');
+          const levelMeta = {
+            mandatory:  { cls: 'tag-mand', label: 'MANDATORY' },
+            conditional:{ cls: 'tag-cond', label: 'CONDITIONAL' },
+            optional:   { cls: 'tag-opt',  label: 'OPTIONAL' },
+          }[level] || { cls: 'tag-opt', label: 'OPTIONAL' };
+          return `<div class="sub-child">
+            <div class="sc-top">
+              <span class="sc-name"><span class="num">${itemNum}</span>${escapeHtml(it.name)}</span>
+              <span class="sc-badges">
+                <span class="tag-est ${levelMeta.cls}">${levelMeta.label}</span>
+                ${reqType ? `<span class="type-badge">${escapeHtml(reqType)}</span>` : ''}
+                <span class="page-badge">${escapeHtml(locRef)}</span>
+              </span>
+            </div>
+            <div class="sc-desc">${escapeHtml(it.description)}</div>
+            ${level === 'conditional' && it.condition ? `<div class="sc-condition"><b>Condition:</b> ${escapeHtml(it.condition)}</div>` : ''}
+            ${it.source_document ? `<div class="sc-source">Source: ${escapeHtml(it.source_document)}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }).join('');
+
+  card.innerHTML = rendered || '<p class="hint">No items match this document filter.</p>';
+}
+
+let scrollspyBound = false;
+function setupScrollspy() {
+  const nav = document.getElementById('resultsNav');
+  if (!nav) return;
+  const links = Array.from(nav.querySelectorAll('a'));
+  const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+  function updateActive() {
+    let current = sections[0];
+    const y = window.scrollY + 120;
+    sections.forEach(sec => { if (sec.offsetTop <= y) current = sec; });
+    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current.id));
+  }
+
+  links.forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) window.scrollTo({ top: target.offsetTop - 70, behavior: 'smooth' });
+  }));
+
+  if (!scrollspyBound) {
+    window.addEventListener('scroll', updateActive, { passive: true });
+    scrollspyBound = true;
+  }
+  updateActive();
+}
+
+async function downloadPdf() {
+  const btn = document.getElementById('downloadPdfBtn');
+  if (typeof html2pdf === 'undefined') {
+    showError("PDF library failed to load. Make sure vendor/html2pdf.bundle.min.js is present next to index.html.");
+    return;
+  }
+
+  const savedFilter = activeFilter;
+  activeFilter = 'all';
+  renderCompliance(complianceData);
+  const collapsedBlocks = Array.from(document.querySelectorAll('#deptCard .dept-block.collapsed'));
+  collapsedBlocks.forEach(el => el.classList.remove('collapsed'));
+
+  btn.disabled = true;
+  const originalLabel = btn.textContent;
+  btn.textContent = 'Preparing PDF…';
+
+  document.body.classList.add('pdf-export-mode');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+
+  const source = document.getElementById('results');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const baseName = currentFiles.length ? currentFiles[0].name.replace(/\.[^.]+$/, '') : 'rfp-analysis';
+  const fname = baseName.replace(/[^a-z0-9\-_]+/gi, '_');
+
+  try {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise(r => setTimeout(r, 150));
+
+    if (!source.scrollHeight) {
+      throw new Error('Report content has no measurable height — nothing to export.');
+    }
+
+    const opt = {
+      margin: [12, 10, 14, 10],
+      filename: `${fname}-analysis-${today}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+
+    await html2pdf().set(opt).from(source).save();
+  } catch (err) {
+    showError('Could not generate the PDF: ' + err.message);
+  } finally {
+    document.body.classList.remove('pdf-export-mode');
+    collapsedBlocks.forEach(el => el.classList.add('collapsed'));
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+    activeFilter = savedFilter;
+    renderCompliance(complianceData);
+  }
+}
+
+async function downloadDelivPdf() {
+  const btn = document.getElementById('downloadDelivPdfBtn');
+  if (typeof html2pdf === 'undefined') {
+    showError("PDF library failed to load. Make sure vendor/html2pdf.bundle.min.js is present next to index.html.");
+    return;
+  }
+
+  btn.disabled = true;
+  const originalLabel = btn.textContent;
+  btn.textContent = 'Preparing PDF…';
+
+  const panel = document.getElementById('reqpanel-deliverables');
+  const wasHidden = panel.style.display === 'none';
+  panel.style.display = 'block';
+  document.body.classList.add('pdf-export-deliv-mode');
+  window.scrollTo({ top: 0, behavior: 'auto' });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const baseName = currentFiles.length ? currentFiles[0].name.replace(/\.[^.]+$/, '') : 'rfp';
+  const fname = baseName.replace(/[^a-z0-9\-_]+/gi, '_');
+
+  try {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise(r => setTimeout(r, 150));
+
+    if (!panel.scrollHeight) {
+      throw new Error('Deliverables content has no measurable height — nothing to export.');
+    }
+
+    const opt = {
+      margin: [12, 10, 14, 10],
+      filename: `${fname}-submission-deliverables-${today}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+
+    await html2pdf().set(opt).from(panel).save();
+  } catch (err) {
+    showError('Could not generate the PDF: ' + err.message);
+  } finally {
+    document.body.classList.remove('pdf-export-deliv-mode');
+    if (wasHidden) panel.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+</script>
+</body>
+</html>
